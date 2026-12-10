@@ -326,19 +326,24 @@ func TestTheCoordinatorClientDrivesEveryMethodAndRefusesAWorker(t *testing.T) {
 		t.Fatalf("the human listing exited %s with:\n%s%s", listing.code, listing.stdout, listing.stderr)
 	}
 	vocabtest.Assert(t, listing.stdout)
+	if n := handoutsOf(t, h, id, pushed.ID); n != 0 {
+		t.Fatalf("after the person's listing the record counts %d handouts of wake %d, want none: the listing drained", n, pushed.ID)
+	}
 
 	// A drain hands out what is queued and closes none of it, and prints
-	// each row as catch-up lists it: the pushed one is listed. With no
-	// stream held the coordinator is not attached, so a second drain hands
-	// the same rows out again (how many times each was handed out is the
-	// service's answer, which internal/service's wait tests read).
-	// Acknowledging them after acting is what closes them, and it is
+	// each row as catch-up lists it: the pushed one is listed, and the
+	// record counts its first handout. With no stream held the coordinator
+	// is not attached, so a second drain hands the same rows out again, the
+	// second handout. Acknowledging them after acting is what closes them, and it is
 	// recorded as the coordinator's; after it neither a drain nor a wait
 	// lists any of them, and naming one again is refused as incorrect usage.
 	var drained machine.DrainedWakes
 	coordinate(t, h, subject, &drained, "wakes", "--limit", strconv.Itoa(machine.DefaultWakesLimit))
 	if !listedTaskWake(drained, pushed.ID) {
 		t.Fatalf("the first drain after the listing = %+v, want wake %d listed", drained, pushed.ID)
+	}
+	if n := handoutsOf(t, h, id, pushed.ID); n != 1 {
+		t.Fatalf("after the first drain the record counts %d handouts of wake %d, want 1", n, pushed.ID)
 	}
 	var taken []int64
 	var handed []string
@@ -356,6 +361,9 @@ func TestTheCoordinatorClientDrivesEveryMethodAndRefusesAWorker(t *testing.T) {
 	coordinate(t, h, subject, &again, "wakes", "--limit", strconv.Itoa(machine.DefaultWakesLimit))
 	if !listedTaskWake(again, pushed.ID) {
 		t.Fatalf("a second drain with no stream held = %+v, want wake %d handed out again", again, pushed.ID)
+	}
+	if n := handoutsOf(t, h, id, pushed.ID); n != 2 {
+		t.Fatalf("after the second drain the record counts %d handouts of wake %d, want 2", n, pushed.ID)
 	}
 	var acknowledged machine.Acknowledged
 	coordinate(t, h, subject, &acknowledged, append([]string{"acknowledge"}, handed...)...)
@@ -475,6 +483,30 @@ func nextEvent(t *testing.T, lines <-chan string, wait time.Duration) ipc.Event 
 		t.Fatalf("listen wrote nothing for %s", wait)
 	}
 	return ipc.Event{}
+}
+
+// handoutsOf is how many times the record says task's wake id has been
+// handed out, read from the store the service writes, since a drain's
+// printed rows do not carry the count.
+func handoutsOf(t *testing.T, h *home.Home, task string, id int64) int64 {
+	t.Helper()
+	records := openStore(t, h)
+	defer func() {
+		if err := records.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}()
+	wakes, err := records.TaskWakes(t.Context(), task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range wakes {
+		if w.ID == id {
+			return w.Handouts.Or(0)
+		}
+	}
+	t.Fatalf("task %s has no wake %d in the record: %+v", task, id, wakes)
+	return 0
 }
 
 // listedTaskWake reports whether a drain's rows carry the task wake id,

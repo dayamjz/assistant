@@ -162,10 +162,11 @@ func CoordinatorCatchUpOf(arm supervisor.Arm, queued QueuedWakes, waiting []Wait
 // assistant coordinator wakes and await: every row the drain handed out, as
 // the WakeRow coordinator catch-up lists a queued wake as, the task rows,
 // then the domain, kept-work and housekeeping rows, each shape oldest
-// first. An empty list is a drain nothing was on offer to. Handouts, the
-// times and a kept or housekeeping row's own detail stay on Wakes, the
-// service's answer this is made from; the coordinator reads a task in full
-// when it acts on one.
+// first. An empty list is a drain nothing was on offer to. Left out, and
+// kept on Wakes, the service's answer this is made from: every shape's
+// handout count and times, and a kept-work row's project and branch. A
+// housekeeping row keeps its repository, pass and detail. The coordinator
+// reads a task in full when it acts on one.
 type DrainedWakes struct {
 	Wakes []WakeRow `json:"wakes"`
 }

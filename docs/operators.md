@@ -988,19 +988,16 @@ by a newer `listen` gets them back on its next drain. A coordinator that holds n
 hands it the wakes it has not acknowledged yet.
 
 The drain answers one list, `wakes`, with one compact row per wake, the
-same row the catch-up read lists under `wakes` (see "Resetting a
-coordinator's session"): `id`, its number within its shape, `acknowledge`,
-the one argument `assistant coordinator acknowledge` takes for it
-(`--task=12`, `--domain=3`, `--kept=5`, `--housekeeping=2`), `kind`, `line`,
-and the fields its shape is acted on by: `task` and `marker` for a task's,
-`domain` for a domain's, `kept_work` for kept work no task names, and
-`repository`, `pass` and `detail` for housekeeping. Task rows come first,
-then domain, kept-work and housekeeping rows, each shape oldest first, and
-an empty list is a drain nothing was on offer to. Nothing else is in a row:
-how many times a wake was handed out, when, and a kept entry's project and
-branch are not, so a drain of a long queue costs one row per wake. Read the
-task, or the entry in `assistant --json status` under `kept_work`, when you
-act on one.
+row the catch-up read lists under `wakes` ("Resetting a coordinator's
+session" says what a row holds). Task rows come first, then domain,
+kept-work and housekeeping rows, each shape oldest first, and an empty list
+is a drain nothing was on offer to. How many times a wake was handed out
+and when are not in a row, nor is a kept entry's project and branch, so a
+drain of a long queue costs one row per wake. Read the task when you act on
+one; for kept work no task names, read the catch-up read's `kept` row whose
+`id` is the row's `kept_work` (its `key`, `run` and `branch`), and a
+person's `assistant coordinator wakes`, without `--json`, names the wake by
+its project and branch and hands nothing out.
 
 ### Wake action contract
 

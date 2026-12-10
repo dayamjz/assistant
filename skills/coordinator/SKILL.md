@@ -86,11 +86,10 @@ assistant coordinator acknowledge --task 12 --domain 3   # after you acted on th
 - A drain hands wakes out and records none as handled. Always drain with
   `--json`: without it, `wakes` is a person's listing that hands out nothing.
   `--limit N` bounds one drain (default 100); the rest stay queued.
-- It prints one row per wake under `wakes`, the row `catch-up` lists:
-  `id`, `acknowledge`, `kind`, `line`, and `task` and `marker`, `domain`,
-  `kept_work`, or `repository`, `pass` and `detail` by shape; read the task
-  when you act on one. Act keyed by `(task, kind, session-ref)`: delivery is
-  at least once, so the same wake can reach you twice after a lost ack.
+- It prints one row per wake under `wakes`, the row `catch-up` lists
+  (`references/catch-up.md`); read the task when you act on one. Act keyed
+  by `(task, kind, session-ref)`: delivery is at least once, so the same
+  wake can reach you twice after a lost ack.
 - Acknowledge every id you acted on, including one you decided needs nothing
   further after reading the task. Acknowledging is the only thing that
   records a wake as handled, and a wake keeps its task counted as in flight

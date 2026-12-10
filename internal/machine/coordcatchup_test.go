@@ -186,12 +186,13 @@ func TestAHeldRunsRowCarriesItsDecision(t *testing.T) {
 	}
 }
 
-// A drain is printed as the rows catch-up lists the same wakes as, so a
-// coordinator reads one shape of row whichever it asked: a drain carrying a
-// row of every shape compacts to exactly the rows CoordinatorCatchUpOf
-// lists for that queue, in the same order, with none of the full rows'
-// other fields; and an empty drain is an empty list rather than none, since
-// an empty list is what a wait whose bound passed answers.
+// DrainedWakesOf over a drain carrying a row of every shape gives the rows
+// CoordinatorCatchUpOf lists for that queue, in the same order, and an
+// empty drain is an empty list rather than none, since an empty list is
+// what a wait whose bound passed answers. Both sides build their rows with
+// wakeRows, so this checks the order and the shapes' inputs, not that the
+// two cannot drift: the guard against drift is internal/cli's
+// TestADrainPrintsOneCatchUpRowPerWake, which compares the printed bytes.
 func TestADrainCompactsToTheRowsCatchUpLists(t *testing.T) {
 	drain := machine.Wakes{
 		Wakes: []store.Wake{
