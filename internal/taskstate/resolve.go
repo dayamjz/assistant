@@ -155,6 +155,7 @@ func Resolve(in Inputs) Resolution {
 	if isHeld {
 		out.Basis.Hold = hold.Key
 	}
+	out.Basis.LeftByStop = leftByStop(in.Holds, in.Task.ID, in.Attempt)
 	relay, isRelayed := in.Relay.Get()
 	isRelayed = isRelayed && relay.TaskID == in.Task.ID
 	out.Basis.Relayed = isRelayed
@@ -202,6 +203,23 @@ func Resolve(in Inputs) Resolution {
 		(out.State == Running && out.Source == SourceProcess && in.Process == Live) ||
 		(in.Task.Housekeeping && out.Source == SourceHold && in.Advancing && ok && !RunSettled(run.Status))
 	return out
+}
+
+// leftByStop is Basis.LeftByStop: the key of the stop's hold for the task's
+// attempt when a hold of that key names the task and was answered
+// store.AnswerStop, and empty otherwise. An attempt of zero, a task never
+// launched, has no stop hold.
+func leftByStop(holds []store.Hold, task string, attempt int64) string {
+	if attempt <= 0 {
+		return ""
+	}
+	key := StopHoldKey(task, attempt)
+	for _, h := range holds {
+		if id, ok := h.TaskID.Get(); h.Key == key && ok && id == task && h.Resolution.Or("") == store.AnswerStop {
+			return key
+		}
+	}
+	return ""
 }
 
 // newest picks the newest run by creation time, with the identifier breaking a
