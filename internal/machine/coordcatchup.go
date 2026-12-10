@@ -164,11 +164,12 @@ func CoordinatorCatchUpOf(arm supervisor.Arm, queued QueuedWakes, waiting []Wait
 // then the domain, kept-work and housekeeping rows, each shape oldest
 // first. An empty list is a drain nothing was on offer to. Left out, and
 // kept on Wakes, the service's answer this is made from: every row's
-// creation, handled and acknowledged-by fields and its handout count, times,
-// recipient and session; the marker of every row but a task's; a domain
-// row's delegation; and a kept-work row's project and branch. A
-// housekeeping row keeps its repository, pass and detail. The coordinator
-// reads a task in full when it acts on one.
+// creation, handled and acknowledged-by fields and its handout count and
+// time; the marker of every row but a task's; a domain row's delegation;
+// and a kept-work row's project and branch. Who a drain handed a row to,
+// and under which attachment, stays in the store's record and is on
+// neither. A housekeeping row keeps its repository, pass and detail. The
+// coordinator reads a task in full when it acts on one.
 type DrainedWakes struct {
 	Wakes []WakeRow `json:"wakes"`
 }
