@@ -81,6 +81,36 @@ func TestAStreamCaptureReadsAsWhatAPersonSees(t *testing.T) {
 	}
 }
 
+// #790's peek, read directly. The Claude Code CLI 2.1.308 writes system
+// lines with the subtypes ui_log and ui_invalidate around a worker's text,
+// and the issue judged them to tell a coordinator nothing, so they are left
+// out and counted like the status lines rather than each shown as an
+// unrecognized marker. The issue quoted only their type and subtype, so the fields past
+// those are this test's. The control is a system subtype with no row,
+// which is still one marker naming it.
+func TestClaudeCodeUILinesAreLeftOutAndCounted(t *testing.T) {
+	t.Parallel()
+	uiLog := `{"type":"system","subtype":"ui_log","session_id":"s"}`
+	uiInvalidate := `{"type":"system","subtype":"ui_invalidate","session_id":"s"}`
+	capture := strings.Join([]string{
+		uiLog, uiInvalidate, recordedText, uiInvalidate, recordedEnd, uiInvalidate,
+		`{"type":"system","subtype":"never_seen"}`,
+	}, "\n") + "\n"
+
+	got := agents.ReadTranscript(capture, agents.OutputStreamJSON, false)
+	want := []agents.TranscriptEvent{
+		{Kind: agents.TranscriptText, Text: "1001 = 7 × 11 × 13, so it isn't prime. Running the command now."},
+		{Kind: agents.TranscriptTurnEnded},
+		{Kind: agents.TranscriptUnrecognized, Text: "system/never_seen"},
+	}
+	if !slices.Equal(got.Events, want) {
+		t.Fatalf("a stream with ui lines read as\n%+v\nwant\n%+v", got.Events, want)
+	}
+	if got.Omitted != 4 {
+		t.Errorf("the reader left out %d lines, want the 4 ui lines", got.Omitted)
+	}
+}
+
 // A line the capture holds only part of is marked partial rather than shown
 // as output or decoded: the first line when the capture's front was cut, and
 // the last when it was not finished. A whole line in either place is read

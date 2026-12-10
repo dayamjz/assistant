@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -332,6 +333,63 @@ func TestAPeekShowsTheWorkersConversationAndNotItsCounters(t *testing.T) {
 		}
 		if rendered.String() != peeked.Output {
 			t.Fatalf("the output is not the events it names, rendered:\n%s\nagainst\n%s", peeked.Output, rendered.String())
+		}
+	})
+}
+
+// #790's peek. A Claude Code worker whose turn carries the CLI's ui_log and
+// ui_invalidate system lines around its one line of text, in the order the
+// issue quoted from a CLI 2.1.308 worker, peeks as that text and the turn's
+// end, with each of those lines counted in omitted rather than shown as an
+// unrecognized marker. The issue quoted only the lines' type and subtype,
+// so their other fields are this test's. The control is the peek taken
+// before the turn: the turn adds exactly its two events, and the omitted
+// count rises by exactly the number of ui lines played.
+func TestAPeekLeavesOutClaudeCodeUILines(t *testing.T) {
+	t.Parallel()
+	uiLog := `{"type":"system","subtype":"ui_log","session_id":"recorded-session"}`
+	uiInvalidate := `{"type":"system","subtype":"ui_invalidate","session_id":"recorded-session"}`
+	words := "Ready and waiting for further messages."
+	turn := []string{
+		uiLog, uiInvalidate,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"` + words + `"}]},"session_id":"recorded-session"}`,
+		uiInvalidate,
+		`{"type":"result","subtype":"success","is_error":false,"result":"` + words + `","session_id":"recorded-session"}`,
+		uiInvalidate,
+	}
+	const uiLines = 4
+	exchanges := []standin.Exchange{{Contains: "reply one line and wait", Recorded: turn}}
+	streamWorkerOf(t, store.TaskDelivery, "task/peek-ui", exchanges, func(w launched, _ *standin.Agent) {
+		before := peekOf(t, w)
+		var sent machine.TaskMessaged
+		if err := w.running.client.Call(t.Context(), ipc.MethodTaskMessage, machine.TaskMessageRequest{Task: w.task, Text: "reply one line and wait"}, &sent); err != nil {
+			t.Fatalf("task.message: %v", err)
+		}
+		waitCapture(t, w.provider, w.session, words)
+		raw, err := w.provider.Capture(w.session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(raw.Text, `"subtype":"ui_`) != uiLines {
+			t.Fatalf("the raw capture carries %d ui lines, want the %d played back", strings.Count(raw.Text, `"subtype":"ui_`), uiLines)
+		}
+		after := peekOf(t, w)
+		if before.Earlier != 0 || after.Earlier != 0 {
+			t.Fatalf("the peeks let %d and %d events go, so they do not compare whole", before.Earlier, after.Earlier)
+		}
+		want := append(slices.Clone(before.Events),
+			agents.TranscriptEvent{Kind: agents.TranscriptText, Text: words},
+			agents.TranscriptEvent{Kind: agents.TranscriptTurnEnded})
+		if !slices.Equal(after.Events, want) {
+			t.Errorf("the turn peeked as\n%s\nwant the peek before it followed by its text and its end:\n%s", after.Output, before.Output)
+		}
+		for _, noise := range []string{"ui_log", "ui_invalidate", "[unrecognized"} {
+			if strings.Contains(after.Output, noise) {
+				t.Errorf("the peek's output carries %q:\n%s", noise, after.Output)
+			}
+		}
+		if after.Omitted != before.Omitted+uiLines {
+			t.Errorf("the peek's omitted went from %d to %d, want it raised by the %d ui lines", before.Omitted, after.Omitted, uiLines)
 		}
 	})
 }

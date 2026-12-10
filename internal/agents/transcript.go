@@ -38,7 +38,7 @@ import (
 //     reports an error.
 //   - Every line and block noiseTypes names is left out and counted in
 //     Transcript.Omitted: the counters and status lines the CLI writes
-//     around a turn, and thinking.
+//     around a turn, its ui_log and ui_invalidate lines, and thinking.
 //   - Anything else, a type or a block or a system subtype this file has
 //     no row for, is TranscriptUnrecognized naming it, one line, never
 //     dropped. A line that is not JSON at all is TranscriptOutput as it
@@ -47,8 +47,10 @@ import (
 //
 // The noise table was taken from what the Claude Code CLI 2.1.301 wrote in
 // this mode when it was driven by hand, plus the thinking_tokens counter
-// #270 quoted from a live session; a line or subtype a later CLI adds shows
-// as an unrecognized marker until it is given a row.
+// #270 quoted from a live session, and the ui_log and ui_invalidate system
+// lines #790 quoted, by type and subtype only, from a CLI 2.1.308 worker's
+// peek; a line or subtype a later CLI adds shows as an unrecognized marker
+// until it is given a row.
 //
 // # Residual gaps
 //
@@ -135,6 +137,8 @@ var noiseTypes = map[string]bool{
 	"system/thinking_tokens":   true,
 	"system/task_summary":      true,
 	"system/post_turn_summary": true,
+	"system/ui_log":            true,
+	"system/ui_invalidate":     true,
 	"block/thinking":           true,
 	"block/redacted_thinking":  true,
 }
