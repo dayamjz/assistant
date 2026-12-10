@@ -287,8 +287,8 @@ type Basis struct {
 	// has stop leave the task where its records put it, which for a task with
 	// no run and no stored report whose terminal has ended is Unknown from
 	// the process tier. It is recorded whatever tier decided, as Hold is, so
-	// a reader can tell a task a person stopped and chose to leave from one
-	// nobody has decided about; internal/machine's TaskPhrase reads it so.
+	// a reader can tell a task whose stop was answered stop from one nobody
+	// has decided about; internal/machine's TaskPhrase reads it so.
 	LeftByStop string `json:"left_by_stop"`
 	// Process is the liveness that was read.
 	Process Liveness `json:"process"`

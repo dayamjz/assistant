@@ -184,8 +184,8 @@ func HostInstallPhrase(h HostInstall) Phrase {
 // worker said it is waiting on through WaitingPhrase; Unknown after a
 // note the program appended, a promotion or a relaunch, is not a failure
 // but a worker that has not reported yet, which NoWordYet says; Unknown
-// from an ended terminal whose stop hold a person answered stop is a
-// decision, which LeftByStop says; and Running
+// from an ended terminal whose stop hold was answered stop is a decision
+// already made, which LeftByStop says; and Running
 // is this table's row only with a live terminal behind it, and
 // phraseWorkerUnseen without one. TaskPhrase is the one reader, and it is
 // where those translations are chosen.
@@ -405,17 +405,21 @@ var NoWordYet = Phrase{
 // hold for its latest attempt was answered stop: taskstate's
 // Basis.LeftByStop. The task still resolves Unknown from the process tier,
 // PRD section 6's relaunch row leaving it where its records put it, but
-// nothing about it is undecided: a person decided to leave it, so the row
-// says so rather than sending anyone to find out what it is doing. It says
+// nothing about it is undecided: its stop's hold was answered stop, so the
+// row says so rather than sending anyone to find out what it is doing. It
+// does not say who answered: every answer is recorded as coming from the
+// machine interface, which the coordinator reaches too, and a retire answer
+// writes stop on the same holds, so nothing here can tell a person's answer
+// from another. It says
 // what is still true and still possible: nothing launches it again, since
 // both reconciliation and the coordinator's relaunch read the answer as no
 // relaunch for that attempt; the copy keeps what the worker wrote (P6); and
 // it still stands on its branch, since internal/tasks' Live keeps an Unknown
 // task holding its branch against a new one.
 var LeftByStop = Phrase{
-	Outcome:     "Its worker was ended and, as you answered, the work was left where it stopped.",
+	Outcome:     "Its worker was ended and its stop was answered stop, so the work was left where it stopped.",
 	Consequence: "Nothing starts it again; what the worker wrote stays in its local copy, and new work on the same branch waits behind it.",
-	Decision:    "Nothing to decide; to take it up yourself, find its local copy with assistant --json tasks and the work's identifier.",
+	Decision:    "To take it up yourself, find its local copy with assistant --json tasks and the work's identifier.",
 }
 
 // The Paused translation. The worker's own words are filled into the outcome,
@@ -458,8 +462,8 @@ func WaitingPhrase(on string) Phrase {
 // Dispatched with Task.KeptWorkUnread is phraseTaskKeptWorkUnread, because
 // which of the two holds could not be read.
 // Unknown from the process tier whose basis carries LeftByStop is
-// LeftByStop, because a person answered the stop's hold to leave the work
-// where it stopped, and nothing about it is undecided.
+// LeftByStop, because the stop's hold was answered to leave the work where
+// it stopped, and nothing about it is undecided.
 // Reported points at assistant --json tasks for the stored report and never
 // carries its summary or findings, which Task.Report holds for the
 // structured answer (P13). A state outside the table, which the

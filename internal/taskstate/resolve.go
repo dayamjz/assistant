@@ -208,7 +208,10 @@ func Resolve(in Inputs) Resolution {
 // leftByStop is Basis.LeftByStop: the key of the stop's hold for the task's
 // attempt when a hold of that key names the task and was answered
 // store.AnswerStop, and empty otherwise. An attempt of zero, a task never
-// launched, has no stop hold.
+// launched, has no stop hold. store.AnswerStop is the retirement's answer;
+// it is read here because it is the same word, "stop", that the service
+// stores for a stop hold answered through task.respond, so either writer's
+// answer counts.
 func leftByStop(holds []store.Hold, task string, attempt int64) string {
 	if attempt <= 0 {
 		return ""
