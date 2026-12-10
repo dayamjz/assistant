@@ -1,6 +1,6 @@
 # Delegating a domain
 
-Read this when you delegate or end a domain, a `domain_wakes` row or a
+Read this when you delegate or end a domain, a row naming `domain` or a
 `subordinate-*` wake arrives, or you are a subordinate.
 
 ```sh
@@ -50,10 +50,10 @@ that the delegation holds for you as a `hold-opened` wake about the domain.
 A subordinate still running across a restart is placed from its record and
 its process, so it stays the subordinate of its domain and `end-delegation`
 ends it.
-Wakes about a domain are listed under `domain_wakes` with numbers of their
-own and acknowledged as `--domain NUMBER` (or `dNUMBER`); wakes about kept
-work no task names are listed under `kept_work_wakes` and acknowledged as
-`--kept NUMBER`:
+Wakes about a domain are drain rows naming `domain`, with numbers of their
+own, acknowledged as `--domain NUMBER` (or `dNUMBER`); wakes about kept
+work no task names are rows naming `kept_work`, acknowledged as
+`--kept NUMBER`. Each row's `acknowledge` is the argument to pass:
 
 ```sh
 assistant coordinator acknowledge --task 12 --domain 3 --kept 5

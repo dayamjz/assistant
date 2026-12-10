@@ -33,9 +33,9 @@ below: read one yourself, before you act, whenever its trigger applies.
 | [references/tasks.md](references/tasks.md) | you create a task with `--overlaps`, `--delivery` or `--mode`, read a task's `policy` or `record.blocker_task`, or read the `watch` digest |
 | [references/workers.md](references/workers.md) | you message, interrupt, peek at, stop or relaunch a worker; a wake is `terminal-gone`, `message-unacknowledged`, `stall-closed` or a stall hold; a command is refused `unplaced`, `unplaceable` or `not-at-terminal` |
 | [references/promotion.md](references/promotion.md) | an investigation reads `reported` or `held`: you read its report, promote it, or record its findings relayed |
-| [references/kept-work.md](references/kept-work.md) | a `kept-work` wake or a `kept_work_wakes` row arrives, a task reads `dispatched` naming `kept_work`, or an answer carries `kept_work_unread` |
-| [references/housekeeping.md](references/housekeeping.md) | you create a housekeeping pass, a `housekeeping_wakes` row arrives, or a pass reports or offers a retirement hold |
-| [references/delegation.md](references/delegation.md) | you delegate or end a domain, a `domain_wakes` row or a `subordinate-*` wake arrives, or you are a subordinate |
+| [references/kept-work.md](references/kept-work.md) | a `kept-work` wake or a row naming `kept_work` arrives, a task reads `dispatched` naming `kept_work`, or an answer carries `kept_work_unread` |
+| [references/housekeeping.md](references/housekeeping.md) | you create a housekeeping pass, a row naming `repository` arrives, or a pass reports or offers a retirement hold |
+| [references/delegation.md](references/delegation.md) | you delegate or end a domain, a row naming `domain` or a `subordinate-*` wake arrives, or you are a subordinate |
 | [references/waking.md](references/waking.md) | you set up `listen`, `await` or the tmux host wake, one of them exits `1`, or the service restarted |
 
 ## Before you start
@@ -86,18 +86,18 @@ assistant coordinator acknowledge --task 12 --domain 3   # after you acted on th
 - A drain hands wakes out and records none as handled. Always drain with
   `--json`: without it, `wakes` is a person's listing that hands out nothing.
   `--limit N` bounds one drain (default 100); the rest stay queued.
-- Act keyed by `(task_id, kind, session-ref)`, never by `handouts`. Delivery
-  is at least once, so the same wake id can reach you twice after a lost
-  ack; `handouts` only counts deliveries.
+- It prints one row per wake under `wakes`, the row `catch-up` lists
+  (`references/catch-up.md`); read the task when you act on one. Act keyed
+  by `(task, kind, session-ref)`: delivery is at least once, so the same
+  wake can reach you twice after a lost ack.
 - Acknowledge every id you acted on, including one you decided needs nothing
   further after reading the task. Acknowledging is the only thing that
   records a wake as handled, and a wake keeps its task counted as in flight
   until you do. It also closes a wake `listen` printed that you dealt with
   without draining.
-- Name each wake by its shape: `--task N` for `wakes`, `--domain N` for
-  `domain_wakes`, `--kept N` for `kept_work_wakes`, `--housekeeping N` for
-  `housekeeping_wakes`, once per wake. The shapes are numbered apart; a bare
-  number another shape carries is refused with exit `2` and closes nothing.
+- Name each wake by its row's `acknowledge` (`--task=12`, `--domain=3`,
+  `--kept=5`, `--housekeeping=2`), once per wake. The shapes are numbered
+  apart; a bare number another shape carries is refused with exit `2`.
   Naming an id no wake has, or one already acknowledged, refuses the whole
   batch with code `invalid-request`.
 - A wake you were handed and did not acknowledge is handed out again: after

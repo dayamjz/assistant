@@ -46,6 +46,6 @@ Each list holds at most 50 rows and `more_wakes`, `more_holds`,
 hold or kept entry names come first, so one is left out only when more than
 50 are named; read any task a row names and `tasks` does not list with
 `assistant --json coordinator tasks ID`. When `more_wakes` is not 0, drain
-for the rest. The read hands out, acknowledges, answers and marks nothing, so
+for the rest; a drain prints the same rows. The read hands out, acknowledges, answers and marks nothing, so
 running it again is always safe. It is refused for a subordinate
 coordinator, with code `subordinate`.

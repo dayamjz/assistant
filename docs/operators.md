@@ -650,7 +650,8 @@ about a run no task names, such as the run your own push started. The
 second is a wake of its own shape: the notify command's line names the
 entry in `kept_work` and its `project` and `branch` rather than a
 `task_id`, `assistant coordinator wakes` lists it under the project and
-then the branch, and the coordinator acknowledges it as `--kept NUMBER`
+then the branch, the coordinator's drain lists it as a row naming the entry
+in `kept_work`, and the coordinator acknowledges it as `--kept NUMBER`
 (or `kNUMBER`), a number of its own. Acknowledging the wake answers nothing: the entry is
 listed until it is answered or closed.
 
@@ -984,13 +985,25 @@ coordinator as attached while its wake stream, `listen` below, holds the
 stream's lease, so a coordinator that holds `listen` is not handed its own
 wakes twice, and one whose `listen` ended, stopped beating, or was replaced
 by a newer `listen` gets them back on its next drain. A coordinator that holds no stream is never attached, so every drain
-hands it the wakes it has not acknowledged yet. The structured answer counts,
-in `handouts`, how many times each wake has been handed out.
+hands it the wakes it has not acknowledged yet.
+
+The drain answers one list, `wakes`, with one compact row per wake, the
+row the catch-up read lists under `wakes` ("Resetting a coordinator's
+session" says what a row holds). Task rows come first, then domain,
+kept-work and housekeeping rows, each shape oldest first, and an empty list
+is a drain nothing was on offer to. How many times a wake was handed out
+and when are not in a row, nor is a kept entry's project and branch, so a
+drain of a long queue costs one row per wake. Read the task when you act on
+one; for kept work no task names, read the catch-up read's `kept` row whose
+`id` is the row's `kept_work` (its `key`, `run` and `branch`), and a
+person's `assistant coordinator wakes`, without `--json`, names the wake by
+its project and branch and hands nothing out.
 
 ### Wake action contract
 
-Delivery is at least once, so `handouts` is a delivery counter, not a licence
-to act again. Act keyed by `(task_id, kind, session-ref)`:
+Delivery is at least once, so a row may reach the coordinator more than
+once, and seeing it again is not a licence to act again. Act keyed by
+`(task, kind, session-ref)`:
 
 - Read the task (`assistant --json tasks` or the task surface) before acting.
   For `terminal-gone`, the session reference sits in the wake's `marker`
@@ -1040,8 +1053,8 @@ handed out under the first is offered again under the second.
 
 A coordinator that cannot hold a stream waits instead. `assistant coordinator
 await` blocks until the queue holds a wake on offer, then drains it the way
-`assistant --json coordinator wakes` does, or lists none once its bound
-passes:
+`assistant --json coordinator wakes` does, in the same rows, or lists none
+once its bound passes:
 
 ```sh
 assistant --json coordinator await --timeout 5m
@@ -1288,8 +1301,8 @@ subordinate and `end-delegation` ends it; and not a dropped connection. A subord
 `subordinate-gone` wake, once and then once per `escalation_window` while
 it stays gone, and once it has been relaunched `relaunch_attempts` times
 the delegation holds for you, which reaches you as a `hold-opened` wake on
-the domain; both are wakes about a domain rather than a task, listed under
-`domain_wakes` in the structured answers with numbers of their own, and
+the domain; both are wakes about a domain rather than a task, listed in the
+structured answers as rows naming `domain`, with numbers of their own, and
 acknowledged as `--domain NUMBER`:
 
 ```sh

@@ -21,7 +21,7 @@ import (
 // the person's listing, assistant coordinator wakes, names the kept-work
 // wake by its entry's project and the branch it was kept on and phrases it, where it
 // otherwise printed the count and nothing else; the coordinator's --json
-// drain carries it under kept_work_wakes; and the acknowledge command a
+// drain carries it as a row named --kept=1; and the acknowledge command a
 // drain's plain answer prints, run as printed, closes exactly the two rows
 // it handed out, the task's as --task 1 and the kept-work wake as --kept 1,
 // and leaves nothing queued. A drain that described the shapes in words
@@ -92,10 +92,11 @@ func TestAKeptWorkWakeInTheRecordIsListedAndAcknowledgedAsKNumber(t *testing.T) 
 	if listing := run(t, h, subject, "coordinator", "wakes"); !strings.Contains(listing.stdout, line) {
 		t.Fatalf("the person's listing does not read %q:\n%s%s", line, listing.stdout, listing.stderr)
 	}
-	var drained machine.Wakes
+	var drained machine.DrainedWakes
 	coordinate(t, h, subject, &drained, "wakes")
-	if len(drained.KeptWorkWakes) != 1 || drained.KeptWorkWakes[0].ID != appended.Wake.ID || len(drained.Wakes) != 1 {
-		t.Fatalf("the coordinator's drain carries task wakes %+v and kept-work wakes %+v, want one of each", drained.Wakes, drained.KeptWorkWakes)
+	tasks, kept := shapeRows(drained, machine.AcknowledgeTaskFlag), shapeRows(drained, machine.AcknowledgeKeptWorkFlag)
+	if len(kept) != 1 || kept[0].ID != appended.Wake.ID || len(tasks) != 1 || len(drained.Wakes) != 2 {
+		t.Fatalf("the coordinator's drain carries task wakes %+v and kept-work wakes %+v, want one of each", tasks, kept)
 	}
 	// A drain read by a person prints the acknowledge command for exactly
 	// the rows it handed out, so a person runs it as printed.
@@ -117,9 +118,9 @@ func TestAKeptWorkWakeInTheRecordIsListedAndAcknowledgedAsKNumber(t *testing.T) 
 	}
 	// A drain offers every queued row again to a coordinator not still
 	// attached, so an empty one is an empty queue.
-	var again machine.Wakes
+	var again machine.DrainedWakes
 	coordinate(t, h, subject, &again, "wakes")
-	if n := len(again.Wakes) + len(again.DomainWakes) + len(again.KeptWorkWakes); n != 0 {
+	if n := len(again.Wakes); n != 0 {
 		t.Fatalf("%d row(s) are still queued after the printed command ran: %+v", n, again)
 	}
 	if listing := run(t, h, subject, "coordinator", "wakes"); strings.Contains(listing.stdout, branch+": ") {

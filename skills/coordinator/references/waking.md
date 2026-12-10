@@ -83,6 +83,11 @@ assistant --json coordinator await --timeout 5m   # blocks, then drains
   as `wakes --json` does, or once the bound passes with an empty list. An
   empty list always means the bound passed. It drains with or without
   `--json`.
+- With `--json` it prints one row per wake under `wakes`, the row
+  `catch-up` lists (`references/catch-up.md` says what a row holds); read
+  the task when you act on one, and pass each row's `acknowledge` to
+  `assistant coordinator acknowledge`. Without `--json` it prints the count
+  and the acknowledge command.
 - A wake it returned is still waiting until you acknowledge it. So the loop
   is: wait, act on each wake it returned, acknowledge them, wait again. A
   wait armed before you acknowledge answers at once with the same wakes

@@ -954,13 +954,16 @@ func TestEjectIsRefusedWhileTheRepositoryHoldsOpenKeptWork(t *testing.T) {
 		t.Fatalf("status lists kept work %+v, want the cancelled run's one entry:\n%s", status.KeptWork, got.stdout)
 	}
 	entry := status.KeptWork[0]
-	var drained machine.Wakes
-	if got := run(t, h, subject, "--json", "coordinator", "await", "--timeout", "30s"); got.code != machine.ExitOK ||
-		json.Unmarshal([]byte(got.stdout), &drained) != nil || len(drained.KeptWorkWakes) != 1 || drained.KeptWorkWakes[0].KeptWork != entry.ID {
-		t.Fatalf("the wait exited %s handing out kept-work wakes %+v, want entry %d's one:\n%s%s",
-			got.code, drained.KeptWorkWakes, entry.ID, got.stdout, got.stderr)
+	var drained machine.DrainedWakes
+	got := run(t, h, subject, "--json", "coordinator", "await", "--timeout", "30s")
+	if got.code != machine.ExitOK || json.Unmarshal([]byte(got.stdout), &drained) != nil {
+		t.Fatalf("the wait exited %s:\n%s%s", got.code, got.stdout, got.stderr)
 	}
-	wake := drained.KeptWorkWakes[0].ID
+	kept := shapeRows(drained, machine.AcknowledgeKeptWorkFlag)
+	if len(kept) != 1 || kept[0].KeptWork != entry.ID {
+		t.Fatalf("the wait handed out kept-work wakes %+v, want entry %d's one:\n%s", kept, entry.ID, got.stdout)
+	}
+	wake := kept[0].ID
 
 	refused := run(t, h, subject, "eject", "--confirm")
 	if refused.code != machine.ExitFailure {

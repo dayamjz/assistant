@@ -104,11 +104,11 @@ func TestAFreshSessionActsFromCatchUpAlone(t *testing.T) {
 	// stopped task, which it never acknowledges.
 	deadline := time.Now().Add(60 * time.Second)
 	for {
-		var drained machine.Wakes
+		var drained machine.DrainedWakes
 		if err := succeeds(t, j.Command("coordinator", "wakes")).Decode(&drained); err != nil {
 			t.Fatalf("reading the drain: %v", err)
 		}
-		if slices.ContainsFunc(drained.Wakes, func(w store.Wake) bool { return w.TaskID == stoppedID }) {
+		if slices.ContainsFunc(drained.Wakes, func(w machine.WakeRow) bool { return w.Task == stoppedID }) {
 			break
 		}
 		if time.Now().After(deadline) {
