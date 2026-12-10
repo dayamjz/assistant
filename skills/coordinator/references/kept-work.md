@@ -84,7 +84,7 @@ A kept entry no task names, such as the run of the person's own push,
 reaches you as a `kept-work` wake about the entry instead, a drain row
 with the entry's id in `kept_work` and numbers of its own, acknowledged as
 its `acknowledge` says, `--kept=NUMBER` (or `kNUMBER`). Read the entry from
-the catch-up read's `kept` row whose `id` is that number (its `key`, `run`
+the catch-up read's `kept` row whose `id` is the row's `kept_work` (its `key`, `run`
 and `branch`); `assistant coordinator wakes` without `--json` names the
 wake by its project and branch and hands nothing out. Acknowledging it closes the wake and answers nothing: the entry
 stays listed until it is answered or its work lands.
