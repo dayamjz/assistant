@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -326,30 +327,34 @@ func TestTheCoordinatorClientDrivesEveryMethodAndRefusesAWorker(t *testing.T) {
 	}
 	vocabtest.Assert(t, listing.stdout)
 
-	// A drain hands out what is queued and closes none of it: every row it
-	// lists is still queued, and the pushed one is handed out for the first
-	// time. With no stream held the coordinator is not attached, so a
-	// second drain hands the same rows out again. Acknowledging them after
-	// acting is what closes them, and it is recorded as the coordinator's;
-	// after it neither a drain nor a wait lists any of them, and naming one
-	// again is refused as incorrect usage.
-	var drained machine.Wakes
+	// A drain hands out what is queued and closes none of it, and prints
+	// each row as catch-up lists it: the pushed one is listed. With no
+	// stream held the coordinator is not attached, so a second drain hands
+	// the same rows out again (how many times each was handed out is the
+	// service's answer, which internal/service's wait tests read).
+	// Acknowledging them after acting is what closes them, and it is
+	// recorded as the coordinator's; after it neither a drain nor a wait
+	// lists any of them, and naming one again is refused as incorrect usage.
+	var drained machine.DrainedWakes
 	coordinate(t, h, subject, &drained, "wakes", "--limit", strconv.Itoa(machine.DefaultWakesLimit))
-	if !handedOutAs(drained, pushed.ID, 1) {
-		t.Fatalf("the first drain after the listing = %+v, want wake %d handed out for the first time", drained, pushed.ID)
+	if !listedTaskWake(drained, pushed.ID) {
+		t.Fatalf("the first drain after the listing = %+v, want wake %d listed", drained, pushed.ID)
 	}
 	var taken []int64
 	var handed []string
 	for _, w := range drained.Wakes {
-		if !w.Queued() || !w.HandedOut() {
-			t.Fatalf("a drain listed %+v, want every row still queued and handed out", w)
+		if w.Task == "" {
+			continue
+		}
+		if w.Kind == "" || w.Line == "" {
+			t.Fatalf("a drain listed %+v, want every row naming its kind and line", w)
 		}
 		taken = append(taken, w.ID)
 		handed = append(handed, strconv.FormatInt(w.ID, 10))
 	}
-	var again machine.Wakes
+	var again machine.DrainedWakes
 	coordinate(t, h, subject, &again, "wakes", "--limit", strconv.Itoa(machine.DefaultWakesLimit))
-	if !handedOutAs(again, pushed.ID, 2) {
+	if !listedTaskWake(again, pushed.ID) {
 		t.Fatalf("a second drain with no stream held = %+v, want wake %d handed out again", again, pushed.ID)
 	}
 	var acknowledged machine.Acknowledged
@@ -357,14 +362,14 @@ func TestTheCoordinatorClientDrivesEveryMethodAndRefusesAWorker(t *testing.T) {
 	if acknowledged.By != store.AcknowledgedByCoordinator().String() || len(acknowledged.Wakes) != len(handed) {
 		t.Fatalf("acknowledge answered %+v, want the handed-out rows recorded as the coordinator's", acknowledged)
 	}
-	var after machine.Wakes
+	var after machine.DrainedWakes
 	coordinate(t, h, subject, &after, "wakes")
-	var waitedAfter machine.Wakes
+	var waitedAfter machine.DrainedWakes
 	coordinate(t, h, subject, &waitedAfter, "await", "--timeout", "1s")
-	for _, listed := range []machine.Wakes{after, waitedAfter} {
+	for _, listed := range []machine.DrainedWakes{after, waitedAfter} {
 		for _, w := range listed.Wakes {
 			for _, gone := range taken {
-				if w.ID == gone {
+				if w.Task != "" && w.ID == gone {
 					t.Fatalf("wake %d was acknowledged and was listed again: %+v", gone, listed)
 				}
 			}
@@ -472,13 +477,10 @@ func nextEvent(t *testing.T, lines <-chan string, wait time.Duration) ipc.Event 
 	return ipc.Event{}
 }
 
-// handedOutAs reports whether an answer carries the wake still queued and
-// handed out for the given time.
-func handedOutAs(w machine.Wakes, id, handouts int64) bool {
-	for _, wake := range w.Wakes {
-		if wake.ID == id {
-			return wake.HandedOut() && wake.Handouts == store.Known(handouts)
-		}
-	}
-	return false
+// listedTaskWake reports whether a drain's rows carry the task wake id,
+// named by its acknowledge argument.
+func listedTaskWake(w machine.DrainedWakes, id int64) bool {
+	return slices.ContainsFunc(w.Wakes, func(row machine.WakeRow) bool {
+		return row.Acknowledge == "--"+machine.AcknowledgeTaskFlag+"="+strconv.FormatInt(id, 10)
+	})
 }

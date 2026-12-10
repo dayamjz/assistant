@@ -552,3 +552,15 @@ func newSubjectWithoutOrigin(t *testing.T) string {
 	}
 	return resolved
 }
+
+// shapeRows is the rows of a drain of one shape, those whose acknowledge
+// argument names that shape's flag, in the order the drain printed them.
+func shapeRows(w machine.DrainedWakes, flag string) []machine.WakeRow {
+	var rows []machine.WakeRow
+	for _, row := range w.Wakes {
+		if strings.HasPrefix(row.Acknowledge, "--"+flag+"=") {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}

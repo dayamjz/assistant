@@ -30,7 +30,8 @@ type CoordinatorCatchUp struct {
 // CatchUpRows bounds each list of CoordinatorCatchUp; it is not a setting.
 const CatchUpRows = 50
 
-// WakeRow is one queued wake: ID its number in its shape, Acknowledge the one
+// WakeRow is one queued wake, as catch-up lists it and a drain answers it
+// (DrainedWakes), built by wakeRows alone: ID its number in its shape, Acknowledge the one
 // argument acknowledge takes for it, Line the phrase table's row, and the rest
 // what its shape is acted on by (a task's marker holds a terminal-gone's session).
 type WakeRow struct {
@@ -86,27 +87,11 @@ type KeptRow struct {
 // cut only when more than CatchUpRows are named.
 func CoordinatorCatchUpOf(arm supervisor.Arm, queued QueuedWakes, waiting []Waiting, tasks []Task, kept []store.KeptWork) CoordinatorCatchUp {
 	out := CoordinatorCatchUp{Supervision: arm, Wakes: []WakeRow{}, Holds: []HoldRow{}, Tasks: []TaskRow{}, Kept: []KeptRow{}}
-	var wakes []WakeRow
-	typed := func(shape store.WakeShape, id int64, row WakeRow) WakeRow {
-		row.ID, row.Acknowledge = id, "--"+acknowledgeFlags[shape]+"="+strconv.FormatInt(id, 10)
-		return row
+	tasked := make([]store.Wake, len(queued.Wakes))
+	for i, w := range queued.Wakes {
+		tasked[i] = w.Wake
 	}
-	for _, w := range queued.Wakes {
-		wakes = append(wakes, typed(store.WakeShapeTask, w.Wake.ID, WakeRow{Task: w.Wake.TaskID, Kind: w.Wake.Kind,
-			Marker: w.Wake.Marker, Line: QueuedWakePhrase(w).Outcome}))
-	}
-	for _, w := range queued.DomainWakes {
-		wakes = append(wakes, typed(store.WakeShapeDomain, w.ID, WakeRow{Kind: w.Kind, Domain: w.Domain,
-			Line: w.Domain + ": " + QueuedDomainWakePhrase(w).Outcome}))
-	}
-	for _, w := range queued.KeptWorkWakes {
-		wakes = append(wakes, typed(store.WakeShapeKeptWork, w.ID, WakeRow{Kind: w.Kind, KeptWork: w.KeptWork,
-			Line: QueuedKeptWorkWakePhrase(w).Outcome}))
-	}
-	for _, w := range queued.HousekeepingWakes {
-		wakes = append(wakes, typed(store.WakeShapeHousekeeping, w.ID, WakeRow{Kind: w.Kind, Repository: w.Repository,
-			Pass: w.Pass.Or(""), Detail: w.Detail, Line: w.Repository + ": " + QueuedHousekeepingWakePhrase(w).Outcome}))
-	}
+	wakes := wakeRows(tasked, queued.DomainWakes, queued.KeptWorkWakes, queued.HousekeepingWakes)
 	out.Wakes, out.MoreWakes = cut(out.Wakes, wakes)
 
 	var holds []HoldRow
@@ -171,6 +156,53 @@ func CoordinatorCatchUpOf(arm supervisor.Arm, queued QueuedWakes, waiting []Wait
 			State: t.State.State, Line: TaskPhrase(t).String()})
 	}
 	return out
+}
+
+// DrainedWakes is a drain as the coordinator reads it, the --json answer of
+// assistant coordinator wakes and await: every row the drain handed out, as
+// the WakeRow coordinator catch-up lists a queued wake as, the task rows,
+// then the domain, kept-work and housekeeping rows, each shape oldest
+// first. An empty list is a drain nothing was on offer to. Handouts, the
+// times and a kept or housekeeping row's own detail stay on Wakes, the
+// service's answer this is made from; the coordinator reads a task in full
+// when it acts on one.
+type DrainedWakes struct {
+	Wakes []WakeRow `json:"wakes"`
+}
+
+// DrainedWakesOf compacts a drain into the rows catch-up lists, through the
+// one constructor both call, so the two cannot drift apart.
+func DrainedWakesOf(w Wakes) DrainedWakes {
+	return DrainedWakes{Wakes: wakeRows(w.Wakes, w.DomainWakes, w.KeptWorkWakes, w.HousekeepingWakes)}
+}
+
+// wakeRows is the one constructor of WakeRow: each queued row of every shape,
+// in the order given, with the argument acknowledge takes for it and the
+// phrase table's row for its kind as its line. A task's row reads the same
+// whatever project the task is in, so the project is not asked for.
+func wakeRows(tasks []store.Wake, domains []store.DomainWake, kept []store.KeptWorkWake, housekeeping []store.HousekeepingWake) []WakeRow {
+	rows := make([]WakeRow, 0, len(tasks)+len(domains)+len(kept)+len(housekeeping))
+	typed := func(shape store.WakeShape, id int64, row WakeRow) WakeRow {
+		row.ID, row.Acknowledge = id, "--"+acknowledgeFlags[shape]+"="+strconv.FormatInt(id, 10)
+		return row
+	}
+	for _, w := range tasks {
+		rows = append(rows, typed(store.WakeShapeTask, w.ID, WakeRow{Task: w.TaskID, Kind: w.Kind,
+			Marker: w.Marker, Line: QueuedWakePhrase(QueuedWake{Wake: w}).Outcome}))
+	}
+	for _, w := range domains {
+		rows = append(rows, typed(store.WakeShapeDomain, w.ID, WakeRow{Kind: w.Kind, Domain: w.Domain,
+			Line: w.Domain + ": " + QueuedDomainWakePhrase(w).Outcome}))
+	}
+	for _, w := range kept {
+		rows = append(rows, typed(store.WakeShapeKeptWork, w.ID, WakeRow{Kind: w.Kind, KeptWork: w.KeptWork,
+			Line: QueuedKeptWorkWakePhrase(w).Outcome}))
+	}
+	for _, w := range housekeeping {
+		rows = append(rows, typed(store.WakeShapeHousekeeping, w.ID, WakeRow{Kind: w.Kind, Repository: w.Repository,
+			Pass: w.Pass.Or(""), Detail: w.Detail, Line: w.Repository + ": " + QueuedHousekeepingWakePhrase(w).Outcome}))
+	}
+	return rows
 }
 
 // cut appends at most CatchUpRows of rows to into and counts the rest.

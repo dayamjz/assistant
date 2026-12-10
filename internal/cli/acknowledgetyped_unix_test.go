@@ -82,12 +82,12 @@ func TestABareNumberTwoShapesCarryIsRefusedAndTheTypedFormsCloseOneRowEach(t *te
 
 	queued := func() (tasks, domains []int64) {
 		t.Helper()
-		var drained machine.Wakes
+		var drained machine.DrainedWakes
 		coordinate(t, h, subject, &drained, "wakes")
-		for _, row := range drained.Wakes {
+		for _, row := range shapeRows(drained, machine.AcknowledgeTaskFlag) {
 			tasks = append(tasks, row.ID)
 		}
-		for _, row := range drained.DomainWakes {
+		for _, row := range shapeRows(drained, machine.AcknowledgeDomainFlag) {
 			domains = append(domains, row.ID)
 		}
 		return tasks, domains

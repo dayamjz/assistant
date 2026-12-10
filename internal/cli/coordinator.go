@@ -376,7 +376,10 @@ func coordinatorRelayed(ctx context.Context, in *invocation) (any, error) {
 // drain, which is the coordinator's: the rows it lists are handed out to the
 // coordinator and stay queued until coordinatorAcknowledge closes them, and
 // a row not acknowledged is handed out again once the coordinator it was
-// handed to is no longer attached. Without --json it is wakes.peek, a
+// handed to is no longer attached. The service answers the full rows, and
+// this prints them as machine.DrainedWakesOf compacts them, the rows
+// coordinator catch-up lists, so a long queue costs the coordinator one
+// row per wake. Without --json it is wakes.peek, a
 // person's listing, which hands out and acknowledges nothing, so a person
 // who runs it to look takes nothing from the coordinator.
 func coordinatorWakes(ctx context.Context, in *invocation) (any, error) {
@@ -396,8 +399,10 @@ func coordinatorWakes(ctx context.Context, in *invocation) (any, error) {
 		return queued, err
 	}
 	var wakes machine.Wakes
-	err = in.callService(ctx, ipc.MethodWakesList, request, &wakes)
-	return wakes, err
+	if err := in.callService(ctx, ipc.MethodWakesList, request, &wakes); err != nil {
+		return nil, err
+	}
+	return machine.DrainedWakesOf(wakes), nil
 }
 
 // coordinatorAwait is wakes.wait, named await rather than wait because a
@@ -408,11 +413,13 @@ func coordinatorWakes(ctx context.Context, in *invocation) (any, error) {
 // supervisor.ClassWait is the bare word "wait".
 //
 // It is one call that blocks until the queue holds a wake on offer or the
-// bound elapses, answered as coordinatorWakes' --json answer is and draining
-// as it does, so an empty list is the bound elapsing, and a row it lists
-// stays queued until it is acknowledged. It drains in either rendering: a
-// wait is the coordinator's, and a person reads the queue with
-// coordinatorWakes.
+// bound elapses, answered as coordinatorWakes' --json answer is, in the
+// rows machine.DrainedWakesOf compacts, and draining as it does, so an empty
+// list is the bound elapsing, and a row it lists stays queued until it is
+// acknowledged. It drains in either rendering: a wait is the coordinator's,
+// and a person reads the queue with coordinatorWakes. Without --json it is
+// read as the phrase table's count of the drain, which names the rows by
+// the acknowledge arguments alone.
 //
 // --timeout is a duration in whole seconds, and its range and default are
 // machine.WakeWaitRequest.Bounds', which is checked here before the service
@@ -440,8 +447,13 @@ func coordinatorAwait(ctx context.Context, in *invocation) (any, error) {
 		return nil, usagef("assistant %s: %v", name, err)
 	}
 	var wakes machine.Wakes
-	err = in.callService(ctx, ipc.MethodWakesWait, request, &wakes)
-	return wakes, err
+	if err := in.callService(ctx, ipc.MethodWakesWait, request, &wakes); err != nil {
+		return nil, err
+	}
+	if !in.json {
+		return wakes, nil
+	}
+	return machine.DrainedWakesOf(wakes), nil
 }
 
 // coordinatorAcknowledge is wakes.acknowledge, naming the wakes as

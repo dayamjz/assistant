@@ -1,6 +1,6 @@
 # Housekeeping passes
 
-Read this when you create a housekeeping pass, a `housekeeping_wakes` row
+Read this when you create a housekeeping pass, a row naming `repository`
 arrives, or a pass reports or offers a retirement hold.
 
 A housekeeping pass keeps one repository's agent context true: the files its
@@ -46,7 +46,7 @@ assistant coordinator create --housekeeping --project NAME \
   a `housekeeping-due` wake about a repository once the interval has passed
   since its newest pass was created, or it never had one, and its default
   branch has moved past that pass's base; a check that could not read what it
-  needs raises it too, naming what. It is listed under `housekeeping_wakes`,
+  needs raises it too, naming what. It is a drain row
   with `repository`, `pass` (the pass it follows) and `detail`, numbered
   apart from every other shape and acknowledged as `--housekeeping NUMBER`
   (or `hNUMBER`). Acknowledging it creates nothing: create the pass with your

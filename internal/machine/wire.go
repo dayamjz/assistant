@@ -1216,7 +1216,8 @@ type TaskInterrupted struct {
 // Who the drain handed the rows to is in the record and not on this wire:
 // store.Acknowledger has no text form outside internal/store, so
 // HandedOutTo is kept off it. HandedOutAt and Handouts are the fields a
-// reader can rely on.
+// reader can rely on. This is the service's answer; the coordinator's
+// command line prints it as DrainedWakesOf compacts it.
 type Wakes struct {
 	// Wakes are the rows handed out, oldest first, at most the requested
 	// limit.

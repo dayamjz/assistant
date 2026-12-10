@@ -185,3 +185,34 @@ func TestAHeldRunsRowCarriesItsDecision(t *testing.T) {
 		t.Fatalf("the held run reads %s, want its question as the subject and its findings", b.String())
 	}
 }
+
+// A drain is printed as the rows catch-up lists the same wakes as, so a
+// coordinator reads one shape of row whichever it asked: a drain carrying a
+// row of every shape compacts to exactly the rows CoordinatorCatchUpOf
+// lists for that queue, in the same order, with none of the full rows'
+// other fields; and an empty drain is an empty list rather than none, since
+// an empty list is what a wait whose bound passed answers.
+func TestADrainCompactsToTheRowsCatchUpLists(t *testing.T) {
+	drain := machine.Wakes{
+		Wakes: []store.Wake{
+			{ID: 1, TaskID: "taskone00001", Kind: string(supervisor.KindTerminalGone), Marker: "session:1", Handouts: store.Known[int64](2)},
+			{ID: 2, TaskID: "tasktwo00002", Kind: string(supervisor.KindHoldOpened), Marker: "hold:task/tasktwo00002/stopped/1"},
+		},
+		DomainWakes:       []store.DomainWake{{ID: 1, Domain: "alpha", Kind: string(supervisor.KindSubordinateGone)}},
+		KeptWorkWakes:     []store.KeptWorkWake{{ID: 1, KeptWork: 7, Kind: string(supervisor.KindKeptWork), Project: store.Known("p")}},
+		HousekeepingWakes: []store.HousekeepingWake{{ID: 3, Repository: "repo", Pass: store.Known("pass1"), Kind: string(supervisor.KindHousekeepingDue), Detail: "why"}},
+	}
+	queued := machine.QueuedWakes{DomainWakes: drain.DomainWakes, KeptWorkWakes: drain.KeptWorkWakes, HousekeepingWakes: drain.HousekeepingWakes}
+	for _, w := range drain.Wakes {
+		queued.Wakes = append(queued.Wakes, machine.QueuedWake{Wake: w, Project: "p"})
+	}
+	read := machine.CoordinatorCatchUpOf(supervisor.Arm{}, queued, nil, nil, nil)
+
+	got := machine.DrainedWakesOf(drain)
+	if len(got.Wakes) != 5 || !slices.Equal(got.Wakes, read.Wakes) {
+		t.Fatalf("the drain compacts to\n%+v\nand catch-up lists\n%+v", got.Wakes, read.Wakes)
+	}
+	if empty := machine.DrainedWakesOf(machine.Wakes{}); empty.Wakes == nil || len(empty.Wakes) != 0 {
+		t.Fatalf("an empty drain compacts to %#v, want an empty list", empty.Wakes)
+	}
+}

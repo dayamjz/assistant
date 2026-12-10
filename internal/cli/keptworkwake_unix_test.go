@@ -20,7 +20,7 @@ import (
 // copy because its commit landed nowhere, and no task names the run. The
 // person's listing, assistant coordinator wakes, shows the notice under the
 // entry's project and branch, phrased, and takes nothing; the coordinator's --json
-// drain carries the row under kept_work_wakes; assistant coordinator
+// drain carries the entry's row, named --kept=NUMBER; assistant coordinator
 // acknowledge kNUMBER closes it, after which neither lists it, while the
 // entry stays open in status; and naming it again is refused as an
 // invalid request.
@@ -59,18 +59,21 @@ func TestAKeptWorkWakeIsListedAndAcknowledgedThroughTheCommandLine(t *testing.T)
 	// The loop raises the entry on its next pass, and the wait returns once
 	// a wake is on offer. Its client then detaches, so the drain below is
 	// offered the row again.
-	var awaited machine.Wakes
+	var awaited machine.DrainedWakes
 	coordinate(t, h, subject, &awaited, "await", "--timeout", "30s")
-	if len(awaited.KeptWorkWakes) != 1 {
-		t.Fatalf("the wait handed out kept-work wakes %+v, want entry %d's one", awaited.KeptWorkWakes, entry.ID)
+	if kept := shapeRows(awaited, machine.AcknowledgeKeptWorkFlag); len(kept) != 1 {
+		t.Fatalf("the wait handed out kept-work wakes %+v, want entry %d's one", kept, entry.ID)
 	}
-	var drained machine.Wakes
+	var drained machine.DrainedWakes
 	coordinate(t, h, subject, &drained, "wakes")
-	if len(drained.KeptWorkWakes) != 1 || drained.KeptWorkWakes[0].KeptWork != entry.ID || drained.KeptWorkWakes[0].Project != entry.RepositoryID ||
-		drained.KeptWorkWakes[0].Branch != entry.Branch {
-		t.Fatalf("the coordinator's drain carries kept-work wakes %+v, want entry %d's one under its project and branch", drained.KeptWorkWakes, entry.ID)
+	kept := shapeRows(drained, machine.AcknowledgeKeptWorkFlag)
+	if len(kept) != 1 || kept[0].KeptWork != entry.ID {
+		t.Fatalf("the coordinator's drain carries kept-work wakes %+v, want entry %d's one", kept, entry.ID)
 	}
-	wake := drained.KeptWorkWakes[0]
+	wake := store.KeptWorkWake{ID: kept[0].ID, Kind: kept[0].Kind}
+	if kept[0].Line != machine.QueuedKeptWorkWakePhrase(wake).Outcome {
+		t.Fatalf("the coordinator's drain reads the kept-work wake as %q, want the phrase table's row", kept[0].Line)
+	}
 	listing := run(t, h, subject, "coordinator", "wakes")
 	label := entry.RepositoryID.Or("") + " " + branch + ": "
 	if line := label + machine.QueuedKeptWorkWakePhrase(wake).String(); !strings.Contains(listing.stdout, line) {
@@ -83,10 +86,10 @@ func TestAKeptWorkWakeIsListedAndAcknowledgedThroughTheCommandLine(t *testing.T)
 		acknowledged.By != store.AcknowledgedByCoordinator().String() {
 		t.Fatalf("acknowledge k%d answered %+v, want that kept-work wake alone closed by the coordinator", wake.ID, acknowledged)
 	}
-	var after machine.Wakes
+	var after machine.DrainedWakes
 	coordinate(t, h, subject, &after, "wakes")
-	if len(after.KeptWorkWakes) != 0 {
-		t.Fatalf("the drain after the acknowledgement carries %+v, want nothing", after.KeptWorkWakes)
+	if kept := shapeRows(after, machine.AcknowledgeKeptWorkFlag); len(kept) != 0 {
+		t.Fatalf("the drain after the acknowledgement carries %+v, want nothing", kept)
 	}
 	if got := run(t, h, subject, "coordinator", "wakes"); strings.Contains(got.stdout, label) {
 		t.Fatalf("the person's listing still shows the notice after it was acknowledged:\n%s", got.stdout)
