@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -276,20 +275,17 @@ func (e *stopUnverified) Error() string {
 		e.Task, e.Session, e.Observation.Liveness, e.Observation.Reason, e.Observation.Detail)
 }
 
-// stoppedPrefix is the key space of the holds a stop registers.
-const stoppedPrefix = "/stopped/"
-
-// stoppedKey is the key of the hold a stop registers for a task's attempt.
-// It is a key space of its own beside the relaunch holds', so answering one
-// never answers another, and it is keyed by the attempt so it is the same
-// hold across a restart and a new one for a later attempt.
+// stoppedKey is the key of the hold a stop registers for a task's attempt,
+// internal/taskstate's StopHoldKey, which owns the key space because the
+// resolver reads it too.
 func stoppedKey(task string, attempt int64) string {
-	return "task/" + task + stoppedPrefix + strconv.FormatInt(attempt, 10)
+	return taskstate.StopHoldKey(task, attempt)
 }
 
 // isStopped reports whether key is a stop hold of the task.
 func isStopped(key, task string) bool {
-	return strings.HasPrefix(key, "task/"+task+stoppedPrefix)
+	named, _, ok := taskstate.ParseStopHold(key)
+	return ok && named == task
 }
 
 // latestAttempt reads the task, which must exist, and its latest attempt.

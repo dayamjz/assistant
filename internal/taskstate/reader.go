@@ -142,8 +142,12 @@ func (r *Reader) resolve(ctx context.Context, snap store.TaskSnapshot) Resolutio
 // reaches every reader that resolves from records alone, internal/tasks'
 // cleanup proofs among them, and none of them lists the fields again (P14).
 func InputsOf(snap store.TaskSnapshot) Inputs {
+	var attempt int64
+	if n := len(snap.Attempts); n > 0 {
+		attempt = snap.Attempts[n-1].Sequence
+	}
 	return Inputs{
-		Task: snap.Task, Runs: snap.Runs, Holds: snap.Holds, Events: snap.Events,
+		Task: snap.Task, Attempt: attempt, Runs: snap.Runs, Holds: snap.Holds, Events: snap.Events,
 		MergeRecords: snap.MergeRecords, NothingToDeliver: snap.NothingToDeliver, Cleanup: snap.Cleanup,
 		LocalLanding: snap.LocalLanding, ReportStoredAt: snap.ReportStoredAt, Relay: snap.Relay, Process: Unobserved,
 	}

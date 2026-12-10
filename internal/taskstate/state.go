@@ -155,6 +155,11 @@ type Inputs struct {
 	// beside it (P8). A record naming another task is not this task's and
 	// is not read.
 	Relay store.Optional[store.TaskRelay]
+	// Attempt is the sequence of the task's latest attempt, store.TaskSnapshot's
+	// last Attempts entry, and zero for a task never launched. It decides no
+	// state: it says which attempt's stop hold Basis.LeftByStop reads, so a
+	// stop answered for an earlier attempt says nothing about a later one.
+	Attempt int64
 	// Process is what the terminal looked like, as of when it was asked.
 	Process Liveness
 	// Advancing is whether the service is executing the newest of Runs now:
@@ -274,6 +279,17 @@ type Basis struct {
 	// resolved from, inside the same call; nothing reads the newest event
 	// on its own to fill it later.
 	EventKind string `json:"event_kind"`
+	// LeftByStop is the key of the stop's hold for the task's latest attempt,
+	// StopHoldKey of Inputs.Attempt, when that hold names the task and was
+	// answered store.AnswerStop, and empty otherwise: the hold still open,
+	// answered anything else, keyed by an earlier attempt, or never
+	// registered. It decides no state, because PRD section 6's relaunch row
+	// has stop leave the task where its records put it, which for a task with
+	// no run and no stored report whose terminal has ended is Unknown from
+	// the process tier. It is recorded whatever tier decided, as Hold is, so
+	// a reader can tell a task whose stop was answered stop from one nobody
+	// has decided about; internal/machine's TaskPhrase reads it so.
+	LeftByStop string `json:"left_by_stop"`
 	// Process is the liveness that was read.
 	Process Liveness `json:"process"`
 	// Advancing is Inputs.Advancing as it was asked, whether or not the

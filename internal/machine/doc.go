@@ -64,9 +64,11 @@
 // documentation, the file and every command kept out of each; a row per
 // taskstate.State, with the domain derived
 // from that package so a state added there fails until it is phrased, and
-// three translations TaskPhrase makes - Paused is never the word but what the
+// four translations TaskPhrase makes - Paused is never the word but what the
 // worker said it is waiting on, carried on Task.Waiting, Unknown after a
-// note the program appended is NoWordYet rather than a failure, and Held
+// note the program appended is NoWordYet rather than a failure, Unknown
+// from an ended terminal whose stop hold was answered stop is LeftByStop
+// rather than undecided, and Held
 // from internal/taskstate's hold tier is the row saying the work waits on
 // the person's answer given with --task and --answer; a row per
 // Outcome, with OutcomeExecuting split three ways on the facts NextActionOf
